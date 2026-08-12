@@ -1,0 +1,656 @@
+import type {
+  MathInputHelpSection,
+  MathSymbolCategory,
+  MathSymbolDefinition,
+  SymbolInputContext,
+} from "./types";
+
+function symbol(
+  id: string,
+  label: string,
+  ariaLabel: string,
+  plainText: string,
+  latex: string,
+  contexts: readonly SymbolInputContext[] = ["general"],
+  focusPlaceholder?: number,
+): MathSymbolDefinition {
+  return {
+    id,
+    label,
+    ariaLabel,
+    plainText,
+    latex,
+    contexts,
+    ...(focusPlaceholder === undefined ? {} : { focusPlaceholder }),
+  };
+}
+
+const NUMERIC_CONTEXTS = [
+  "numeric-cell",
+  "vector",
+  "matrix",
+  "general",
+] as const;
+const CONCEPT_CONTEXTS = ["conceptual", "general"] as const;
+
+export const SYMBOL_CATEGORIES = [
+  {
+    id: "numbers-operations",
+    label: "Numbers & operations",
+    symbols: [
+      symbol("plus", "+", "plus", "+", "+", NUMERIC_CONTEXTS),
+      symbol("minus", "−", "minus or negative", "-", "-", NUMERIC_CONTEXTS),
+      symbol("multiply", "×", "multiply", "*", "\\times", NUMERIC_CONTEXTS),
+      symbol("divide", "÷", "divide", "/", "\\div", NUMERIC_CONTEXTS),
+      symbol("slash", "/", "fraction slash", "/", "/", NUMERIC_CONTEXTS),
+      symbol("equals", "=", "equals", "=", "=", [
+        "conceptual",
+        "row-operation",
+        "general",
+      ]),
+      symbol("not-equals", "≠", "not equal to", "!=", "\\ne", CONCEPT_CONTEXTS),
+      symbol(
+        "approximately",
+        "≈",
+        "approximately equal to",
+        "~=",
+        "\\approx",
+        CONCEPT_CONTEXTS,
+      ),
+      symbol("less-than", "<", "less than", "<", "<", CONCEPT_CONTEXTS),
+      symbol("greater-than", ">", "greater than", ">", ">", CONCEPT_CONTEXTS),
+      symbol(
+        "less-equal",
+        "≤",
+        "less than or equal to",
+        "<=",
+        "\\le",
+        CONCEPT_CONTEXTS,
+      ),
+      symbol(
+        "greater-equal",
+        "≥",
+        "greater than or equal to",
+        ">=",
+        "\\ge",
+        CONCEPT_CONTEXTS,
+      ),
+      symbol(
+        "plus-minus",
+        "±",
+        "plus or minus",
+        "+/-",
+        "\\pm",
+        CONCEPT_CONTEXTS,
+      ),
+      symbol(
+        "fraction",
+        "▭/▭",
+        "fraction template",
+        "□/□",
+        "\\frac{\\placeholder{}}{\\placeholder{}}",
+        NUMERIC_CONTEXTS,
+        0,
+      ),
+    ],
+  },
+  {
+    id: "grouping-powers",
+    label: "Grouping & powers",
+    symbols: [
+      symbol("left-paren", "(", "left parenthesis", "(", "(", NUMERIC_CONTEXTS),
+      symbol(
+        "right-paren",
+        ")",
+        "right parenthesis",
+        ")",
+        ")",
+        NUMERIC_CONTEXTS,
+      ),
+      symbol("left-bracket", "[", "left bracket", "[", "[", [
+        "vector",
+        "matrix",
+        "general",
+      ]),
+      symbol("right-bracket", "]", "right bracket", "]", "]", [
+        "vector",
+        "matrix",
+        "general",
+      ]),
+      symbol("left-brace", "{", "left brace", "{", "\\{", CONCEPT_CONTEXTS),
+      symbol("right-brace", "}", "right brace", "}", "\\}", CONCEPT_CONTEXTS),
+      symbol(
+        "power",
+        "xⁿ",
+        "power template",
+        "^(□)",
+        "^{\\placeholder{}}",
+        NUMERIC_CONTEXTS,
+        0,
+      ),
+      symbol("square", "x²", "square", "^2", "^2", NUMERIC_CONTEXTS),
+      symbol("cube", "x³", "cube", "^3", "^3", NUMERIC_CONTEXTS),
+      symbol(
+        "subscript",
+        "xₙ",
+        "subscript template",
+        "_(□)",
+        "_{\\placeholder{}}",
+        ["conceptual", "row-operation", "general"],
+        0,
+      ),
+    ],
+  },
+  {
+    id: "functions-constants",
+    label: "Functions & constants",
+    symbols: [
+      symbol(
+        "sqrt",
+        "√",
+        "square root template",
+        "sqrt(□)",
+        "\\sqrt{\\placeholder{}}",
+        NUMERIC_CONTEXTS,
+        0,
+      ),
+      symbol("pi", "π", "pi", "pi", "\\pi", NUMERIC_CONTEXTS),
+      symbol(
+        "sin",
+        "sin",
+        "sine template",
+        "sin(□)",
+        "\\sin(\\placeholder{})",
+        NUMERIC_CONTEXTS,
+        0,
+      ),
+      symbol(
+        "cos",
+        "cos",
+        "cosine template",
+        "cos(□)",
+        "\\cos(\\placeholder{})",
+        NUMERIC_CONTEXTS,
+        0,
+      ),
+      symbol(
+        "tan",
+        "tan",
+        "tangent template",
+        "tan(□)",
+        "\\tan(\\placeholder{})",
+        NUMERIC_CONTEXTS,
+        0,
+      ),
+      symbol("e-constant", "e", "Euler's number", "e", "e", NUMERIC_CONTEXTS),
+    ],
+  },
+  {
+    id: "vectors-matrices",
+    label: "Vectors & matrices",
+    symbols: [
+      symbol(
+        "vector-template",
+        "v⃗",
+        "vector template",
+        "[□, □]",
+        "\\vec{\\placeholder{v}}",
+        ["vector", "conceptual", "general"],
+        0,
+      ),
+      symbol(
+        "column-vector-2",
+        "[··]₂",
+        "two dimensional column vector template",
+        "[□; □]",
+        "\\begin{bmatrix}\\placeholder{}\\\\\\placeholder{}\\end{bmatrix}",
+        ["vector", "general"],
+        0,
+      ),
+      symbol(
+        "column-vector-3",
+        "[···]₃",
+        "three dimensional column vector template",
+        "[□; □; □]",
+        "\\begin{bmatrix}\\placeholder{}\\\\\\placeholder{}\\\\\\placeholder{}\\end{bmatrix}",
+        ["vector", "general"],
+        0,
+      ),
+      symbol(
+        "matrix-2",
+        "[ ]₂×₂",
+        "two by two matrix template",
+        "[[□, □]; [□, □]]",
+        "\\begin{bmatrix}\\placeholder{}&\\placeholder{}\\\\\\placeholder{}&\\placeholder{}\\end{bmatrix}",
+        ["matrix", "general"],
+        0,
+      ),
+      symbol(
+        "matrix-3",
+        "[ ]₃×₃",
+        "three by three matrix template",
+        "[[□, □, □]; [□, □, □]; [□, □, □]]",
+        "\\begin{bmatrix}\\placeholder{}&\\placeholder{}&\\placeholder{}\\\\\\placeholder{}&\\placeholder{}&\\placeholder{}\\\\\\placeholder{}&\\placeholder{}&\\placeholder{}\\end{bmatrix}",
+        ["matrix", "general"],
+        0,
+      ),
+      symbol(
+        "augmented-matrix",
+        "[A|b]",
+        "augmented matrix template",
+        "[[□, □ | □]; [□, □ | □]]",
+        "\\left[\\begin{array}{cc|c}\\placeholder{}&\\placeholder{}&\\placeholder{}\\\\\\placeholder{}&\\placeholder{}&\\placeholder{}\\end{array}\\right]",
+        ["matrix", "row-operation", "general"],
+        0,
+      ),
+      symbol("transpose", "ᵀ", "transpose", "^T", "^{\\mathsf T}", [
+        "vector",
+        "matrix",
+        "conceptual",
+        "general",
+      ]),
+      symbol("inverse", "⁻¹", "inverse exponent", "^(-1)", "^{-1}", [
+        "matrix",
+        "conceptual",
+        "general",
+      ]),
+      symbol(
+        "matrix-columns",
+        "[a₁ a₂]",
+        "matrix column template",
+        "[a1 a2]",
+        "[a_1\\;a_2]",
+        ["conceptual", "general"],
+      ),
+    ],
+  },
+  {
+    id: "linear-algebra",
+    label: "Linear algebra notation",
+    symbols: [
+      symbol(
+        "real-numbers",
+        "R",
+        "real numbers",
+        "R",
+        "\\mathbb R",
+        CONCEPT_CONTEXTS,
+      ),
+      symbol(
+        "real-plane",
+        "R²",
+        "R two",
+        "R^2",
+        "\\mathbb R^2",
+        CONCEPT_CONTEXTS,
+      ),
+      symbol(
+        "real-space",
+        "R³",
+        "R three",
+        "R^3",
+        "\\mathbb R^3",
+        CONCEPT_CONTEXTS,
+      ),
+      symbol(
+        "span",
+        "span",
+        "span",
+        "span(□)",
+        "\\operatorname{span}\\{\\placeholder{}\\}",
+        CONCEPT_CONTEXTS,
+        0,
+      ),
+      symbol(
+        "rank",
+        "rank",
+        "rank",
+        "rank(□)",
+        "\\operatorname{rank}(\\placeholder{})",
+        CONCEPT_CONTEXTS,
+        0,
+      ),
+      symbol(
+        "nullity",
+        "nullity",
+        "nullity",
+        "nullity(□)",
+        "\\operatorname{nullity}(\\placeholder{})",
+        CONCEPT_CONTEXTS,
+        0,
+      ),
+      symbol(
+        "det",
+        "det",
+        "determinant",
+        "det(□)",
+        "\\det(\\placeholder{})",
+        ["matrix", "conceptual", "general"],
+        0,
+      ),
+      symbol(
+        "col-space",
+        "Col",
+        "column space",
+        "Col(□)",
+        "\\operatorname{Col}(\\placeholder{})",
+        CONCEPT_CONTEXTS,
+        0,
+      ),
+      symbol(
+        "row-space",
+        "Row",
+        "row space",
+        "Row(□)",
+        "\\operatorname{Row}(\\placeholder{})",
+        CONCEPT_CONTEXTS,
+        0,
+      ),
+      symbol(
+        "null-space",
+        "Null",
+        "null space",
+        "Null(□)",
+        "\\operatorname{Null}(\\placeholder{})",
+        CONCEPT_CONTEXTS,
+        0,
+      ),
+      symbol(
+        "element-of",
+        "∈",
+        "is an element of",
+        "in",
+        "\\in",
+        CONCEPT_CONTEXTS,
+      ),
+      symbol(
+        "not-element-of",
+        "∉",
+        "is not an element of",
+        "notin",
+        "\\notin",
+        CONCEPT_CONTEXTS,
+      ),
+      symbol(
+        "subset",
+        "⊂",
+        "is a subset of",
+        "subset",
+        "\\subset",
+        CONCEPT_CONTEXTS,
+      ),
+      symbol(
+        "arrow",
+        "→",
+        "maps or approaches",
+        "->",
+        "\\to",
+        CONCEPT_CONTEXTS,
+      ),
+      symbol("maps-to", "↦", "maps to", "|->", "\\mapsto", CONCEPT_CONTEXTS),
+    ],
+  },
+  {
+    id: "row-operations",
+    label: "Row operations",
+    symbols: [
+      symbol("row-1", "R₁", "row one", "R_1", "R_1", [
+        "row-operation",
+        "general",
+      ]),
+      symbol("row-2", "R₂", "row two", "R_2", "R_2", [
+        "row-operation",
+        "general",
+      ]),
+      symbol("row-3", "R₃", "row three", "R_3", "R_3", [
+        "row-operation",
+        "general",
+      ]),
+      symbol("row-swap", "↔", "swap rows", "<->", "\\leftrightarrow", [
+        "row-operation",
+        "general",
+      ]),
+      symbol(
+        "row-replace-arrow",
+        "←",
+        "replace row with",
+        "<-",
+        "\\leftarrow",
+        ["row-operation", "general"],
+      ),
+      symbol(
+        "row-scale-template",
+        "Rᵢ ← cRᵢ",
+        "scale row template",
+        "R_i <- c R_i",
+        "R_i\\leftarrow\\placeholder{c}R_i",
+        ["row-operation", "general"],
+        0,
+      ),
+      symbol(
+        "row-add-template",
+        "Rᵢ ← Rᵢ + cRⱼ",
+        "row replacement template",
+        "R_i <- R_i + c R_j",
+        "R_i\\leftarrow R_i+\\placeholder{c}R_j",
+        ["row-operation", "general"],
+        0,
+      ),
+      symbol(
+        "row-swap-template",
+        "Rᵢ ↔ Rⱼ",
+        "row swap template",
+        "R_i <-> R_j",
+        "R_i\\leftrightarrow R_j",
+        ["row-operation", "general"],
+      ),
+    ],
+  },
+  {
+    id: "parameters",
+    label: "Parameters & Greek letters",
+    symbols: [
+      symbol("alpha", "α", "alpha", "alpha", "\\alpha", CONCEPT_CONTEXTS),
+      symbol("beta", "β", "beta", "beta", "\\beta", CONCEPT_CONTEXTS),
+      symbol("gamma", "γ", "gamma", "gamma", "\\gamma", CONCEPT_CONTEXTS),
+      symbol("parameter-t", "t", "parameter t", "t", "t", CONCEPT_CONTEXTS),
+      symbol("parameter-s", "s", "parameter s", "s", "s", CONCEPT_CONTEXTS),
+      symbol("lambda", "λ", "lambda", "lambda", "\\lambda", CONCEPT_CONTEXTS),
+    ],
+  },
+] as const satisfies readonly MathSymbolCategory[];
+
+export const MATH_INPUT_HELP = [
+  {
+    id: "basic-numbers",
+    title: "Basic numbers",
+    summary:
+      "Enter integers, terminating decimals, or fractions with a nonzero denominator.",
+    examples: [
+      { input: "3", meaning: "the exact integer three" },
+      { input: "-4", meaning: "the exact integer negative four" },
+      { input: "0.25", meaning: "the exact rational 1/4" },
+      { input: "1/2", meaning: "the exact fraction one half" },
+      {
+        input: "-7/3",
+        meaning: "the exact reduced fraction negative seven thirds",
+      },
+    ],
+    tips: [
+      "Spaces around an operator are optional.",
+      "A denominator cannot be zero.",
+    ],
+  },
+  {
+    id: "functions",
+    title: "Functions and constants",
+    summary:
+      "Supported functions use parentheses and produce approximate values unless the exact rational parser can resolve the input.",
+    examples: [
+      {
+        input: "sqrt(2)",
+        meaning: "the approximate positive square root of two",
+      },
+      { input: "pi", meaning: "the approximate constant π" },
+      { input: "sin(pi/6)", meaning: "the approximate sine of π/6" },
+      { input: "cos(pi/4)", meaning: "the approximate cosine of π/4" },
+      { input: "2^0.5", meaning: "an approximate power expression" },
+    ],
+    tips: [
+      "Use explicit parentheses after sqrt, sin, cos, and tan.",
+      "Tangent is rejected when it is numerically unsafe.",
+    ],
+  },
+  {
+    id: "vectors-matrices",
+    title: "Vectors and matrices",
+    summary:
+      "Move between cells with Tab or arrow keys, or paste complete rows at once.",
+    examples: [
+      { input: "1, 2, -3", meaning: "a three-component vector" },
+      {
+        input: "1 2; 3 4",
+        meaning: "a 2×2 matrix with semicolon-separated rows",
+      },
+      { input: "1,2\n3,4", meaning: "a 2×2 matrix pasted on two lines" },
+      { input: "1 2 | 5\n3 -1 | 4", meaning: "an augmented matrix paste" },
+    ],
+    tips: [
+      "Use the dimension controls to add or remove rows and columns, up to 6×6.",
+      "The symbol palette inserts an editable template at the current cursor or selection.",
+    ],
+  },
+  {
+    id: "exact-approximate",
+    title: "Exact versus approximate",
+    summary:
+      "Exact arithmetic is preserved through the calculation; approximate provenance is never hidden.",
+    examples: [
+      { input: "1/2", meaning: "Exact: stored as the reduced rational 1/2" },
+      {
+        input: "0.5",
+        meaning: "Exact: converted from a terminating decimal to 1/2",
+      },
+      {
+        input: "sqrt(2)",
+        meaning: "Approximate: evaluated numerically and labeled",
+      },
+    ],
+    tips: [
+      "Prefer fractions for elimination and basis calculations.",
+      "Any output that depends on an approximate input remains labeled Approximate.",
+    ],
+  },
+  {
+    id: "supported-syntax",
+    title: "Supported syntax",
+    summary: "Numeric cells accept a deliberately small mathematical language.",
+    examples: [
+      { input: "+ - * / ^", meaning: "arithmetic operators" },
+      { input: "( )", meaning: "grouping" },
+      { input: "sqrt sin cos tan", meaning: "whitelisted functions" },
+      { input: "pi e", meaning: "whitelisted constants" },
+    ],
+    tips: ["Unicode −, ×, ÷, π, and √(…) normalize to the same safe syntax."],
+  },
+  {
+    id: "unsupported-syntax",
+    title: "Unsupported syntax",
+    summary:
+      "Variables, programs, property access, and browser or network operations are rejected with a correction message.",
+    examples: [
+      { input: "x + 1", meaning: "variables are not allowed in numeric cells" },
+      {
+        input: "fetch(...) or import(...)",
+        meaning: "network and import operations are not mathematics",
+      },
+      {
+        input: "window, document, process",
+        meaning: "runtime objects are unavailable",
+      },
+      {
+        input: "2; alert(...) ",
+        meaning: "statements and code execution are rejected",
+      },
+    ],
+    tips: [
+      "Use only the listed operators, constants, and functions.",
+      "The app never evaluates input as JavaScript.",
+    ],
+  },
+  {
+    id: "shortcuts",
+    title: "Keyboard shortcuts",
+    summary:
+      "Stay in the input while inserting symbols and moving through structured cells.",
+    examples: [
+      {
+        input: "Tab / Shift+Tab",
+        meaning: "move to the next or previous matrix cell",
+      },
+      {
+        input: "Arrow keys",
+        meaning: "move the cursor or nearby cell, depending on context",
+      },
+      { input: "Ctrl+K or ⌘K", meaning: "open the symbol palette" },
+      {
+        input: "Escape",
+        meaning: "close the palette and restore focus to the active input",
+      },
+    ],
+    tips: [
+      "Every symbol button is keyboard reachable and announces its insertion.",
+    ],
+  },
+  {
+    id: "common-mistakes",
+    title: "Common input mistakes",
+    summary:
+      "Most errors can be fixed without clearing the rest of the example.",
+    examples: [
+      { input: "1/0", meaning: "invalid because a denominator cannot be zero" },
+      { input: "sqrt 2", meaning: "write sqrt(2) with parentheses" },
+      {
+        input: "2pi",
+        meaning: "write 2*pi with an explicit multiplication sign",
+      },
+      {
+        input: "1,2,3 in a 2D field",
+        meaning: "adjust the dimension or remove the extra component",
+      },
+    ],
+    tips: [
+      "The error message identifies the affected cell and keeps other valid entries unchanged.",
+    ],
+  },
+] as const satisfies readonly MathInputHelpSection[];
+
+export const CONTEXT_SYMBOL_PRIORITY: Readonly<
+  Record<SymbolInputContext, readonly string[]>
+> = {
+  general: SYMBOL_CATEGORIES.map(({ id }) => id),
+  "numeric-cell": [
+    "numbers-operations",
+    "functions-constants",
+    "grouping-powers",
+  ],
+  vector: [
+    "vectors-matrices",
+    "numbers-operations",
+    "functions-constants",
+    "grouping-powers",
+  ],
+  matrix: [
+    "numbers-operations",
+    "functions-constants",
+    "vectors-matrices",
+    "grouping-powers",
+  ],
+  "row-operation": ["row-operations", "numbers-operations", "grouping-powers"],
+  conceptual: [
+    "linear-algebra",
+    "parameters",
+    "vectors-matrices",
+    "numbers-operations",
+  ],
+};
